@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MP3 Joiner — MP3を並べて、つなげるだけ。</title>
+<meta name="description" content="複数のMP3をブラウザ内で並べ替えて1つに結合する無料ツール。アップロード不要・登録不要。">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <h1 class="logo">MP3 Joiner</h1>
+  <p class="tagline">MP3を並べて、つなげるだけ。</p>
+</header>
+
+<main class="wrap">
+
+  <!-- ① 追加 -->
+  <section id="dropzone" class="dropzone" tabindex="0" role="button"
+           aria-label="MP3ファイルをここにドロップ、または選択">
+    <div class="dz-icon" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="48" height="48">
+        <path d="M24 32V8m0 0l-8 8m8-8l8 8" fill="none" stroke="currentColor"
+              stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M8 32v4a4 4 0 004 4h24a4 4 0 004-4v-4" fill="none"
+              stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <p class="dz-title">MP3ファイルをここにドロップ</p>
+    <p class="dz-sub">または</p>
+    <button type="button" id="pickBtn" class="btn btn-primary">MP3を選択</button>
+    <input type="file" id="fileInput" accept=".mp3,audio/mpeg" multiple hidden>
+  </section>
+
+  <p id="alert" class="alert" role="alert" hidden></p>
+
+  <!-- ② 一覧 -->
+  <section id="listSection" class="card" hidden>
+    <div class="list-head">
+      <h2 class="list-title">MP3一覧 <span id="count" class="count">0件</span></h2>
+      <button type="button" id="clearBtn" class="btn btn-ghost">すべて削除</button>
+    </div>
+
+    <p class="hint">≡ をドラッグすると順番を入れ替えられます。この順番でつながります。</p>
+
+    <ol id="list" class="list"></ol>
+
+    <p class="total" id="total"></p>
+  </section>
+
+  <!-- ③ 結合 -->
+  <section class="action">
+    <button type="button" id="mergeBtn" class="btn btn-merge" disabled>MP3を結合</button>
+
+    <div id="progressBox" class="progress-box" hidden>
+      <p class="progress-label"><span id="progressText">MP3を結合しています…</span></p>
+      <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+      <p class="progress-note" id="progressNote"></p>
+    </div>
+  </section>
+
+  <!-- ④ 完成 -->
+  <section id="resultSection" class="card result" hidden>
+    <p class="result-title">✓ MP3の結合が完了しました</p>
+    <p class="result-meta" id="resultMeta"></p>
+    <audio id="resultAudio" class="result-audio" controls preload="metadata"></audio>
+    <a id="saveBtn" class="btn btn-primary btn-save" download="merged.mp3" href="#">MP3を保存</a>
+  </section>
+
+  <p class="privacy">
+    🔒 音声ファイルはサーバーにアップロードされません。すべての処理はブラウザ内で行われます。
+  </p>
+
+</main>
+
+<footer class="site-footer">
+  <p>MP3 Joiner — 完全無料 / 登録不要 / アップロード不要</p>
+</footer>
+
+<!-- 単体プレビュー再生用（画面には出さない） -->
+<audio id="preview" hidden></audio>
+
+<script src="js/mp3.js"></script>
+<script src="js/encode.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

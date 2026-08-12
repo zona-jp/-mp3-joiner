@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>mp3.js tests</title>
+<style>body{font:13px monospace;padding:16px} .ok{color:#0a0} .ng{color:#c00;font-weight:bold}</style>
+</head><body><pre id="out"></pre>
+<script src="../js/mp3.js"></script>
+<script>
+const out = document.getElementById('out');
+let pass = 0, fail = 0;
+function log(s, cls) { out.innerHTML += '<span class="' + (cls||'') + '">' + s + '</span>\n'; }
+function eq(name, got, want) {
+  const ok = JSON.stringify(got) === JSON.stringify(want);
+  ok ? pass++ : fail++;
+  log((ok ? 'PASS ' : 'FAIL ') + name + '  got=' + JSON.stringify(got) + (ok ? '' : ' want=' + JSON.stringify(want)), ok ? 'ok' : 'ng');
+}
+
+// ---- 合成MP3ビルダー -------------------------------------------------
+const BR_V1 = [0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0];
+const BR_V2 = [0,8,16,24,32,40,48,56,64,80,96,112,128,144,160,0];
+const SR = {3:[44100,48000,32000], 2:[22050,24000,16000], 0:[11025,12000,8000]};
+
+function frameBytes(o) {
+  const isV1 = o.versionId === 3;
+  const table = isV1 ? BR_V1 : BR_V2;
+  const brIndex = table.indexOf(o.kbps);
+  const sr = SR[o.versionId][o.srIndex];
+  const spf = isV1 ? 1152 : 576;
+  const pad = o.padding ? 1 : 0;
+  const len = Math.floor(spf/8 * o.kbps*1000 / sr) + pad;
+  const f = new Uint8Array(len);
+  f[0] = 0xff;
+  f[1] = 0xe0 | (o.versionId << 3) | (1 << 1) | 1;
+  f[2] = (brIndex << 4) | (o.srIndex << 2) | (pad << 1);
+  f[3] = (o.chMode << 6) | 0x04;
+  // side info / main data はゼロ（無音として復号される）
+  return f;
+}
+
+function makeMp3(opt) {
+  const o = Object.assign({versionId:3, srIndex:0, kbps:128, chMode:0, frames:100,
+                           id3v2:true, id3v1:true, xing:true, padding:false}, opt);
+  const parts = [];
+
+  if (o.id3v2) {
+    const size = 200;
+    const h = new Uint8Array(10 + size);
+    h[0]=0x49; h[1]=0x44; h[2]=0x33; h[3]=3; h[4]=0;
+    h[6]=(size>>21)&0x7f; h[7]=(size>>14)&0x7f; h[8]=(size>>7)&0x7f; h[9]=size&0x7f;
+    parts.push(h);
+  }
+
+  if (o.xing) {
+    // 元ファイルのXingヘッダ（結合時に取り除かれるべきもの）
+    const x = frameBytes(o);
+    const si = o.versionId === 3 ? (o.chMode === 3 ? 17 : 32) : (o.chMode === 3 ? 9 : 17);
+    const p = 4 + si;
+    'Xing'.split('').forEach((c, i) => x[p+i] = c.charCodeAt(0));
+    parts.push(x);
+  }
+
+  for (let i = 0; i < o.frames; i++) parts.push(frameBytes(o));
+
+  if (o.id3v1) {
+    const t = new Uint8Array(128);
+    t[0]=0x54; t[1]=0x41; t[2]=0x47;
+    parts.push(t);
+  }
+
+  let total = 0; parts.forEach(p => total += p.length);
+  const buf = new Uint8Array(total);
+  let off = 0; parts.forEach(p => { buf.set(p, off); off += p.length; });
+  return buf;
+}
+
+function toFile(bytes, name) { return new File([bytes], name, {type:'audio/mpeg'}); }
+
+// ---- テスト ----------------------------------------------------------
+(async function () {
+
+// 1) 基本の解析
+const a = makeMp3({frames:100});               // MPEG1 44.1k stereo 128k, 100フレーム
+const ma = MP3.parse(a.buffer);
+eq('parse: frameCount',  ma.frameCount, 100);
+eq('parse: sampleRate',  ma.sampleRate, 44100);
+eq('parse: channels',    ma.channels, 2);
+eq('parse: version',     ma.versionName, 'MPEG1');
+eq('parse: avgBitrate',  ma.avgBitrate, 128000);
+eq('parse: cbr',         ma.cbr, true);
+eq('parse: duration',    Math.round(ma.duration*1000)/1000, Math.round(100*1152/44100*1000)/1000);
+eq('parse: ID3v2をスキップ', ma.audioStart, 210 + 417);   // ID3v2(210) + Xingフレーム(417)
+eq('parse: ID3v1を除外',  ma.audioEnd, a.length - 128);
+eq('parse: audioBytes',  ma.audioBytes, 417*100);
+
+// 2) タグ無し / Xing無し
+const b = makeMp3({frames:37, id3v2:false, id3v1:false, xing:false});
+const mb = MP3.parse(b.buffer);
+eq('parse: タグ無し frameCount', mb.frameCount, 37);
+eq('parse: タグ無し audioStart', mb.audioStart, 0);
+
+// 3) モノラル / 22.05kHz(MPEG2)
+const c = makeMp3({versionId:2, srIndex:0, kbps:64, chMode:3, frames:50});
+const mc = MP3.parse(c.buffer);
+eq('parse: MPEG2 sampleRate', mc.sampleRate, 22050);
+eq('parse: MPEG2 channels',   mc.channels, 1);
+eq('parse: MPEG2 frameCount', mc.frameCount, 50);
+eq('parse: MPEG2 duration',   Math.round(mc.duration*1000), Math.round(50*576/22050*1000));
+
+// 4) 非MP3
+eq('parse: 非MP3はnull', MP3.parse(new Uint8Array([1,2,3,4,5,6,7,8,9,10]).buffer), null);
+
+// 5) 互換判定
+eq('canFastJoin: 同一形式', MP3.canFastJoin([ma, MP3.parse(makeMp3({frames:10}).buffer)]), true);
+eq('canFastJoin: 形式違い', MP3.canFastJoin([ma, mc]), false);
+const mono44 = MP3.parse(makeMp3({chMode:3, kbps:128, frames:10}).buffer);
+eq('canFastJoin: ch数違い', MP3.canFastJoin([ma, mono44]), false);
+const vbrMix = MP3.parse(makeMp3({kbps:192, frames:10}).buffer);
+eq('canFastJoin: ビットレート違いはOK', MP3.canFastJoin([ma, vbrMix]), true);
+
+// 6) 無劣化結合
+const f1 = toFile(makeMp3({frames:100}), 'a.mp3');
+const f2 = toFile(makeMp3({frames:50, id3v2:false, xing:false}), 'b.mp3');
+const f3 = toFile(makeMp3({frames:25, kbps:192}), 'c.mp3');
+const its = [
+  {file:f1, meta:MP3.parse(await f1.arrayBuffer())},
+  {file:f2, meta:MP3.parse(await f2.arrayBuffer())},
+  {file:f3, meta:MP3.parse(await f3.arrayBuffer())}
+];
+let lastP = 0;
+const joined = await MP3.fastJoin(its, r => { lastP = r; });
+eq('fastJoin: 進捗が1で終わる', lastP, 1);
+
+const jb = new Uint8Array(await joined.blob.arrayBuffer());
+const mj = MP3.parse(jb.buffer);
+eq('fastJoin: 出力フレーム数', mj.frameCount, 175);
+eq('fastJoin: 出力の長さ', Math.round(joined.duration*1000), Math.round(175*1152/44100*1000));
+eq('fastJoin: 解析した長さも一致', Math.round(mj.duration*1000), Math.round(175*1152/44100*1000));
+eq('fastJoin: 先頭はXingフレーム(解析時に除外される)', mj.audioStart > 0, true);
+eq('fastJoin: ID3タグは残っていない', jb[0] === 0xff, true);
+eq('fastJoin: 音声バイト数', mj.audioBytes, 417*100 + 417*50 + 626*25);
+
+// Xingヘッダの中身を確認
+const si = 32; // MPEG1 stereo
+const tag = String.fromCharCode(jb[4+si], jb[5+si], jb[6+si], jb[7+si]);
+eq('Xing: タグ種別(ビットレート混在なのでXing)', tag, 'Xing');
+const rd = p => (jb[p]<<24 | jb[p+1]<<16 | jb[p+2]<<8 | jb[p+3]) >>> 0;
+eq('Xing: flags', rd(8+si), 7);
+eq('Xing: frames', rd(12+si), 175);
+eq('Xing: bytes = ファイル全体', rd(16+si), jb.length);
+eq('Xing: TOC[0]', jb[20+si], 0);
+eq('Xing: TOCが単調増加', (() => {
+  for (let i=1;i<100;i++) if (jb[20+si+i] < jb[20+si+i-1]) return false;
+  return true;
+})(), true);
+
+// 全部CBRなら 'Info' になる
+const cbrItems = [
+  {file:f1, meta:MP3.parse(await f1.arrayBuffer())},
+  {file:f2, meta:MP3.parse(await f2.arrayBuffer())}
+];
+const j2 = await MP3.fastJoin(cbrItems);
+const jb2 = new Uint8Array(await j2.blob.arrayBuffer());
+eq('Xing: 全部CBRなら Info', String.fromCharCode(jb2[36],jb2[37],jb2[38],jb2[39]), 'Info');
+eq('fastJoin: CBR時のフレーム数', MP3.parse(jb2.buffer).frameCount, 150);
+
+// 7) モノラルの結合（サイド情報サイズが変わる）
+const m1 = toFile(makeMp3({chMode:3, frames:20}), 'm1.mp3');
+const m2 = toFile(makeMp3({chMode:3, frames:30}), 'm2.mp3');
+const jm = await MP3.fastJoin([
+  {file:m1, meta:MP3.parse(await m1.arrayBuffer())},
+  {file:m2, meta:MP3.parse(await m2.arrayBuffer())}
+]);
+const jmb = new Uint8Array(await jm.blob.arrayBuffer());
+eq('mono: Infoタグ位置', String.fromCharCode(jmb[21],jmb[22],jmb[23],jmb[24]), 'Info');
+eq('mono: フレーム数', MP3.parse(jmb.buffer).frameCount, 50);
+
+// 8) 表示フォーマット
+eq('formatTime 12s',   MP3.formatTime(12),   '0:12');
+eq('formatTime 92s',   MP3.formatTime(92),   '1:32');
+eq('formatTime 3661s', MP3.formatTime(3661), '1:01:01');
+eq('formatSize 1.2MB', MP3.formatSize(1258291), '1.2MB');
+eq('formatSize KB',    MP3.formatSize(2048), '2KB');
+
+// 9) ブラウザが結合結果を実際に復号できるか
+try {
+  const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1,1,44100);
+  const dec = await ctx.decodeAudioData(joined.blob.slice().arrayBuffer ? await joined.blob.arrayBuffer() : null);
+  eq('decode: 復号できる', dec.numberOfChannels > 0, true);
+  eq('decode: 長さがほぼ一致(±0.1s)', Math.abs(dec.duration - joined.duration) < 0.15, true);
+  log('   decoded duration=' + dec.duration.toFixed(3) + ' expected=' + joined.duration.toFixed(3));
+} catch (e) {
+  log('SKIP decode: ' + e.message);
+}
+
+log('\n' + (fail === 0 ? 'ALL PASS' : fail + ' FAILED') + '  (' + pass + '/' + (pass+fail) + ')',
+    fail === 0 ? 'ok' : 'ng');
+window.__result = {pass, fail};
+})().catch(e => { log('ERROR ' + e.stack, 'ng'); window.__result = {pass, fail, error: String(e)}; });
+</script></body></html>

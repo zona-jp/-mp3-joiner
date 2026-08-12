@@ -1,0 +1,403 @@
+/* ===========================================================
+   MP3 Joiner
+   基本カラー: 白 / 濃紺 / ブルー / ライトグレー
+   =========================================================== */
+
+:root {
+  --navy:        #12263f;
+  --navy-soft:   #24395a;
+  --blue:        #1f6feb;
+  --blue-dark:   #1857bd;
+  --blue-light:  #e8f1fe;
+  --gray:        #f4f6f9;
+  --gray-line:   #dde3ec;
+  --gray-text:   #6b7789;
+  --white:       #ffffff;
+  --danger:      #c0392b;
+  --danger-bg:   #fdeceb;
+  --ok:          #1e7f4f;
+
+  --radius:      12px;
+  --shadow:      0 1px 2px rgba(18, 38, 63, .06), 0 8px 24px rgba(18, 38, 63, .07);
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--gray);
+  color: var(--navy);
+  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo",
+               -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- ヘッダー ---------- */
+
+.site-header {
+  background: var(--navy);
+  color: var(--white);
+  text-align: center;
+  padding: 40px 20px 36px;
+}
+
+.logo {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.tagline {
+  margin: 10px 0 0;
+  font-size: 15px;
+  color: #b9c6da;
+}
+
+/* ---------- レイアウト ---------- */
+
+.wrap {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 36px 20px 56px;
+}
+
+.card {
+  background: var(--white);
+  border: 1px solid var(--gray-line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 22px;
+  margin-bottom: 28px;
+}
+
+/* ---------- ドロップエリア ---------- */
+
+.dropzone {
+  background: var(--white);
+  border: 2px dashed var(--gray-line);
+  border-radius: var(--radius);
+  padding: 46px 22px;
+  text-align: center;
+  margin-bottom: 20px;
+  transition: border-color .15s, background .15s, transform .15s;
+  cursor: pointer;
+}
+
+.dropzone:hover { border-color: var(--blue); }
+
+.dropzone:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.dropzone.dragover {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+
+.dz-icon { color: var(--blue); line-height: 0; }
+
+.dz-title {
+  margin: 14px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.dz-sub {
+  margin: 6px 0 14px;
+  font-size: 13px;
+  color: var(--gray-text);
+}
+
+/* ---------- ボタン ---------- */
+
+.btn {
+  display: inline-block;
+  font: inherit;
+  font-weight: 700;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 11px 22px;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+  transition: background .15s, color .15s, border-color .15s, opacity .15s;
+}
+
+.btn:disabled { cursor: not-allowed; opacity: .5; }
+
+.btn-primary { background: var(--blue); color: var(--white); }
+.btn-primary:hover:not(:disabled) { background: var(--blue-dark); }
+
+.btn-ghost {
+  background: var(--white);
+  color: var(--gray-text);
+  border-color: var(--gray-line);
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.btn-ghost:hover:not(:disabled) { color: var(--danger); border-color: var(--danger); }
+
+.btn-merge {
+  display: block;
+  width: 100%;
+  max-width: 380px;
+  margin: 0 auto;
+  background: var(--navy);
+  color: var(--white);
+  font-size: 18px;
+  padding: 17px 22px;
+}
+.btn-merge:hover:not(:disabled) { background: var(--navy-soft); }
+
+.btn-save { padding: 14px 34px; font-size: 17px; }
+
+/* ---------- 一覧 ---------- */
+
+.list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.list-title { margin: 0; font-size: 17px; }
+
+.count { color: var(--gray-text); font-size: 14px; font-weight: 400; }
+
+.hint {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--gray-text);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--white);
+  border: 1px solid var(--gray-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  touch-action: pan-y;
+}
+
+.item:last-child { margin-bottom: 0; }
+
+body.dragging-now {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grabbing;
+}
+
+.item.dragging {
+  opacity: .45;
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+
+.item.drop-target { border-color: var(--blue); }
+
+.handle {
+  flex: none;
+  width: 30px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9aa7ba;
+  cursor: grab;
+  border-radius: 6px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-size: 18px;
+  background: none;
+  border: 0;
+}
+.handle:hover { color: var(--blue); background: var(--gray); }
+.handle:active { cursor: grabbing; }
+
+.idx {
+  flex: none;
+  width: 26px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--blue);
+  font-size: 14px;
+}
+
+.meta { flex: 1 1 auto; min-width: 0; }
+
+.fname {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sub {
+  display: block;
+  font-size: 12px;
+  color: var(--gray-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.icon-btn {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--white);
+  border: 1px solid var(--gray-line);
+  border-radius: 8px;
+  color: var(--navy);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.icon-btn:hover { background: var(--blue); border-color: var(--blue); color: var(--white); }
+
+.icon-btn.playing { background: var(--blue); border-color: var(--blue); color: var(--white); }
+
+.icon-btn.del:hover { background: var(--danger); border-color: var(--danger); }
+
+.total {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--gray-line);
+  font-size: 13px;
+  color: var(--gray-text);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 結合 ---------- */
+
+.action { text-align: center; margin-bottom: 28px; }
+
+.progress-box {
+  max-width: 380px;
+  margin: 18px auto 0;
+  text-align: left;
+}
+
+.progress-label { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+
+.progress-track {
+  height: 8px;
+  background: var(--gray-line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--blue);
+  border-radius: 999px;
+  transition: width .2s ease;
+}
+
+.progress-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--gray-text);
+}
+
+/* ---------- 完成 ---------- */
+
+.result { text-align: center; }
+
+.result-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ok);
+}
+
+.result-meta {
+  margin: 6px 0 16px;
+  font-size: 13px;
+  color: var(--gray-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-audio {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto 18px;
+}
+
+/* ---------- お知らせ ---------- */
+
+.alert {
+  background: var(--danger-bg);
+  border: 1px solid #f3c6c1;
+  color: var(--danger);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 0 0 20px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.privacy {
+  text-align: center;
+  font-size: 13px;
+  color: var(--gray-text);
+  background: var(--white);
+  border: 1px solid var(--gray-line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin: 0;
+}
+
+.site-footer {
+  text-align: center;
+  font-size: 12px;
+  color: var(--gray-text);
+  padding: 0 20px 34px;
+}
+.site-footer p { margin: 0; }
+
+/* ---------- スマートフォン ---------- */
+
+@media (max-width: 560px) {
+  .site-header { padding: 30px 16px 26px; }
+  .logo { font-size: 24px; }
+  .wrap { padding: 24px 14px 40px; }
+  .dropzone { padding: 34px 16px; }
+  .dz-title { font-size: 16px; }
+  .card { padding: 16px 14px; }
+  .item { gap: 6px; padding: 9px 8px; }
+  .handle { width: 26px; }
+  .idx { width: 22px; font-size: 13px; }
+  .fname { font-size: 14px; }
+  .icon-btn { width: 32px; height: 32px; }
+  .btn-merge { font-size: 17px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
